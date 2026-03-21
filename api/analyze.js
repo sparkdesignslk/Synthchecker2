@@ -59,7 +59,7 @@ Then one line starting with SUMMARY:`;
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: geminiPrompt }, { inline_data: { mime_type: mimeType, data: imageData } }] }],
-          generationConfig: { maxOutputTokens: 1024, temperature: 0.0 }
+          generationConfig: { maxOutputTokens: 2048, temperature: 0.0 }
         })
       }
     );
@@ -72,7 +72,7 @@ Then one line starting with SUMMARY:`;
 
     if (raw) {
       const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-      const bullets = lines.filter(l => l.startsWith('-')).map(l => l.replace(/^-\s*/, '').trim()).filter(l => l.length > 10).slice(0, 4);
+      const bullets = lines.filter(l => l.startsWith('-')).map(l => l.replace(/^-\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 10).slice(0, 4);
       const summaryLine = lines.find(l => l.startsWith('SUMMARY:'));
       if (bullets.length > 0) {
         indicators = [
