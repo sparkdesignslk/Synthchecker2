@@ -7,52 +7,31 @@ export default async function handler(req, res) {
     const { imageData, mimeType } = req.body;
     if (!imageData || !mimeType) return res.status(400).json({ error: 'Missing imageData or mimeType' });
 
-    const buffer = Buffer.from(imageData, 'base64');
-    const ext = mimeType.split('/')[1] || 'jpg';
     const votes = [];
 
-    // --- 1. AI or Not ---
+    // --- 1. Hive v3 ---
     try {
-      const formData = new FormData();
-      formData.append('image', new Blob([buffer], { type: mimeType }), 'image.' + ext);
-      const r = await fetch('https://api.aiornot.com/v2/image/sync?only[]=ai_generated', {
+      const r = await fetch('https://api.thehive.ai/api/v3/hive/ai-generated-and-deepfake-content-detection', {
         method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + process.env.AIORNOT_API_KEY },
-        body: formData
+        headers: { 'Authorization': 'Bearer ' + process.env.HIVE_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: [{ media_base64: 'data:' + mimeType + ';base64,' + imageData }] })
       });
       const d = await r.json();
-      const ag = d.report?.ai_generated;
-      if (ag) votes.push({ source: 'AI or Not', isAI: ag.verdict === 'ai', confidence: (ag.ai?.confidence || 0) * 100 });
-    } catch {}
-
-    // --- 2. Hive v3 API ---
-    try {
-      const r2 = await fetch('https://api.thehive.ai/api/v3/hive/ai-generated-and-deepfake-content-detection', {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + process.env.HIVE_API_KEY,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          input: [{ media_base64: 'data:' + mimeType + ';base64,' + imageData }]
-        })
-      });
-      const d2 = await r2.json();
-      const classes = d2.output?.[0]?.classes || [];
+      const classes = d.output?.[0]?.classes || [];
       const aiClass = classes.find(c => c.class === 'ai_generated');
       if (aiClass !== undefined) {
         votes.push({ source: 'Hive', isAI: aiClass.value >= 0.5, confidence: aiClass.value * 100 });
       } else {
-        const err = d2.error || d2.message || d2.detail || 'no-classes';
+        const err = d.error || d.message || d.detail || 'no-classes';
         votes.push({ source: 'Hive[' + String(err).slice(0, 30) + ']', isAI: false, confidence: 0 });
       }
     } catch (e) {
       votes.push({ source: 'Hive[' + e.message.slice(0, 30) + ']', isAI: false, confidence: 0 });
     }
 
-    // --- 3. Gemini vote ---
+    // --- 2. Gemini vote ---
     try {
-      const r3 = await fetch(
+      const r2 = await fetch(
         `https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
         {
           method: 'POST',
@@ -63,8 +42,8 @@ export default async function handler(req, res) {
           })
         }
       );
-      const d3 = await r3.json();
-      const answer = (d3?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().toUpperCase();
+      const d2 = await r2.json();
+      const answer = (d2?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().toUpperCase();
       if (answer.includes('AI') || answer.includes('REAL')) {
         votes.push({ source: 'Gemini', isAI: answer.includes('AI'), confidence: 70 });
       }
