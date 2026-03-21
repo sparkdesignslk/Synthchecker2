@@ -30,14 +30,13 @@ export default async function handler(req, res) {
     }
 
     // --- Tally (Hive only) ---
-    const aiVotes = votes.filter(v => v.isAI).length;
-    const isAI = aiVotes > votes.filter(v => !v.isAI).length;
-    const avgAIConf = votes.length > 0
-      ? votes.reduce((sum, v) => sum + (v.isAI ? v.confidence : 100 - v.confidence), 0) / votes.length
-      : 50;
-    const aiScore = isAI ? Math.min(95, Math.max(55, Math.round(avgAIConf))) : Math.min(45, Math.max(5, Math.round(avgAIConf)));
+    const hive = votes.find(v => v.source === 'Hive');
+    const isAI = hive ? hive.isAI : false;
+    const hiveConf = hive ? Math.round(hive.confidence) : 50;
+    const aiScore = isAI ? Math.min(95, Math.max(55, hiveConf)) : Math.min(45, Math.max(5, hiveConf));
     const realScore = 100 - aiScore;
-    const verdict = aiScore >= 60 ? 'AI_GENERATED' : aiScore <= 40 ? 'AUTHENTIC' : 'UNCERTAIN';
+    const aiVotes = isAI ? 1 : 0;
+    const verdict = isAI ? 'AI_GENERATED' : 'AUTHENTIC';
 
     // --- Gemini explanation ---
     const geminiPrompt = `A specialized AI detection system classified this image as ${isAI ? 'AI GENERATED' : 'AUTHENTIC'} (${aiVotes} of ${votes.length} detectors agreed).
