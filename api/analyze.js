@@ -35,20 +35,22 @@ export default async function handler(req, res) {
         body: formData2
       });
       const d2 = await r2.json();
-      const output = d2.status?.[0]?.response?.output?.[0] || {};
-      const classes = output.classes || [];
-      // Log all classes for debugging
-      console.log('HIVE CLASSES:', JSON.stringify(classes.slice(0, 10)));
+      // Show full raw response in vote source for debugging
+      const classes = d2.status?.[0]?.response?.output?.[0]?.classes || [];
       const aiClass = classes.find(c => c.class === 'ai_generated');
       const notAiClass = classes.find(c => c.class === 'not_ai_generated');
       if (aiClass || notAiClass) {
         const aiConf = aiClass?.score || 0;
         votes.push({ source: 'Hive', isAI: aiConf > 0.5, confidence: aiConf * 100 });
-      } else if (classes.length > 0) {
-        // Fallback: return debug info so we can see what classes exist
-        votes.push({ source: 'Hive-debug', isAI: false, confidence: 0, debug: classes.slice(0, 5).map(c => c.class).join(',') });
+      } else {
+        // Show first 3 class names and any error
+        const classNames = classes.slice(0, 3).map(c => c.class).join(',');
+        const errMsg = d2.error || d2.message || d2.detail || (classes.length === 0 ? 'no-classes' : classNames);
+        votes.push({ source: 'Hive[' + errMsg.slice(0, 40) + ']', isAI: false, confidence: 0 });
       }
-    } catch {}
+    } catch (e) {
+      votes.push({ source: 'Hive[catch:' + e.message.slice(0, 30) + ']', isAI: false, confidence: 0 });
+    }
 
     // --- 3. Gemini vision vote ---
     try {
@@ -69,7 +71,7 @@ export default async function handler(req, res) {
       if (answer.includes('AI') || answer.includes('REAL')) {
         votes.push({ source: 'Gemini', isAI: answer.includes('AI'), confidence: 70 });
       }
-    } catch {}
+    } catch (e) { votes.push({ source: 'Hive-err', isAI: false, confidence: 0 }); console.log('HIVE ERR:', e.message); }
 
     // --- Tally votes ---
     const aiVotes = votes.filter(v => v.isAI).length;
