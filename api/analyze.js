@@ -29,27 +29,7 @@ export default async function handler(req, res) {
       votes.push({ source: 'Hive[' + e.message.slice(0, 30) + ']', isAI: false, confidence: 0 });
     }
 
-    // --- 2. Gemini vote ---
-    try {
-      const r2 = await fetch(
-        `https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: 'Is this image AI generated or a real photograph? Reply with one word: AI or REAL' }, { inline_data: { mime_type: mimeType, data: imageData } }] }],
-            generationConfig: { maxOutputTokens: 10, temperature: 0.0 }
-          })
-        }
-      );
-      const d2 = await r2.json();
-      const answer = (d2?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().toUpperCase();
-      if (answer.includes('AI') || answer.includes('REAL')) {
-        votes.push({ source: 'Gemini', isAI: answer.includes('AI'), confidence: 70 });
-      }
-    } catch {}
-
-    // --- Tally ---
+    // --- Tally (Hive only) ---
     const aiVotes = votes.filter(v => v.isAI).length;
     const isAI = aiVotes > votes.filter(v => !v.isAI).length;
     const avgAIConf = votes.length > 0
