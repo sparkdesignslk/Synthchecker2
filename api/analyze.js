@@ -31,7 +31,7 @@ export default async function handler(req, res) {
       formData2.append('image', new Blob([buffer], { type: mimeType }), 'image.' + ext);
       const r2 = await fetch('https://api.thehive.ai/api/v2/task/sync', {
         method: 'POST',
-        headers: { 'Authorization': 'Token ' + process.env.HIVE_API_KEY },
+        headers: { 'Authorization': 'token ' + process.env.HIVE_API_KEY },
         body: formData2
       });
       const d2 = await r2.json();
