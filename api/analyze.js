@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     // --- 2. Hive Moderation ---
     try {
       const formData2 = new FormData();
-      formData2.append('media', new Blob([buffer], { type: mimeType }), 'image.' + ext);
+      formData2.append('image', new Blob([buffer], { type: mimeType }), 'image.' + ext);
       const r2 = await fetch('https://api.thehive.ai/api/v2/task/sync', {
         method: 'POST',
         headers: { 'Authorization': 'Token ' + process.env.HIVE_API_KEY },
@@ -36,8 +36,12 @@ export default async function handler(req, res) {
       });
       const d2 = await r2.json();
       const classes = d2.status?.[0]?.response?.output?.[0]?.classes || [];
-      const aiClass = classes.find(c => c.class === 'yes');
-      if (aiClass) votes.push({ source: 'Hive', isAI: aiClass.score > 0.5, confidence: aiClass.score * 100 });
+      const aiClass = classes.find(c => c.class === 'ai_generated');
+      const notAiClass = classes.find(c => c.class === 'not_ai_generated');
+      if (aiClass || notAiClass) {
+        const aiConf = aiClass?.score || 0;
+        votes.push({ source: 'Hive', isAI: aiConf > 0.5, confidence: aiConf * 100 });
+      }
     } catch {}
 
     // --- 3. Gemini vision vote ---
